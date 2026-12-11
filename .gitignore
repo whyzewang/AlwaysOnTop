@@ -1,0 +1,18 @@
+# Build output
+bin/
+bin/**
+*.exe
+*.pdb
+*.dll
+
+# Test build output
+tests/TargetWindow.exe
+
+# Visual Studio / user files
+.vs/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+Desktop.ini
