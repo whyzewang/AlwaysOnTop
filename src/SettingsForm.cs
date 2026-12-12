@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -273,33 +274,52 @@ namespace AlwaysOnTop
             }
             page.Controls.Add(_autoPinList);
 
+            FlowLayoutPanel actionRow = new FlowLayoutPanel();
+            actionRow.SetBounds(12, 216, 416, 34);
+            actionRow.FlowDirection = FlowDirection.LeftToRight;
+            actionRow.WrapContents = false;
+            page.Controls.Add(actionRow);
+
             Button addCurrent = new Button();
             addCurrent.Text = "添加当前前台程序";
-            addCurrent.SetBounds(12, 220, 140, 28);
+            addCurrent.AutoSize = true;
+            addCurrent.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            addCurrent.Margin = new Padding(0, 0, 8, 0);
             addCurrent.Click += delegate { AddCurrentProgram(); };
-            page.Controls.Add(addCurrent);
+            actionRow.Controls.Add(addCurrent);
 
             Button remove = new Button();
             remove.Text = "移除所选";
-            remove.SetBounds(160, 220, 90, 28);
+            remove.AutoSize = true;
+            remove.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            remove.Margin = new Padding(0);
             remove.Click += delegate { RemoveSelectedProgram(); };
-            page.Controls.Add(remove);
+            actionRow.Controls.Add(remove);
+
+            FlowLayoutPanel manualRow = new FlowLayoutPanel();
+            manualRow.SetBounds(12, 254, 416, 34);
+            manualRow.FlowDirection = FlowDirection.LeftToRight;
+            manualRow.WrapContents = false;
+            page.Controls.Add(manualRow);
 
             Label manualLabel = new Label();
             manualLabel.Text = "手动添加 exe：";
             manualLabel.AutoSize = true;
-            manualLabel.Location = new Point(12, 262);
-            page.Controls.Add(manualLabel);
+            manualLabel.Margin = new Padding(0, 8, 6, 0);
+            manualRow.Controls.Add(manualLabel);
 
             _manualNameBox = new TextBox();
-            _manualNameBox.SetBounds(110, 258, 240, 24);
-            page.Controls.Add(_manualNameBox);
+            _manualNameBox.Width = 220;
+            _manualNameBox.Margin = new Padding(0, 4, 6, 0);
+            manualRow.Controls.Add(_manualNameBox);
 
             Button addManual = new Button();
             addManual.Text = "添加";
-            addManual.SetBounds(358, 256, 60, 26);
+            addManual.AutoSize = true;
+            addManual.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            addManual.Margin = new Padding(0, 2, 0, 0);
             addManual.Click += delegate { AddManualProgram(); };
-            page.Controls.Add(addManual);
+            manualRow.Controls.Add(addManual);
         }
 
         private void BuildHelpTab(TabPage page)
@@ -615,7 +635,8 @@ namespace AlwaysOnTop
             sb.AppendLine("日志文件：" + Log.DisplayFilePath);
             sb.AppendLine("配置文件：" + Config.DisplayFilePath);
             sb.AppendLine();
-            sb.AppendLine("版本 1.0");
+            Version version = Assembly.GetExecutingAssembly().GetName().Version;
+            sb.AppendLine("版本 " + (version != null ? version.ToString(3) : "1.1.0"));
             return sb.ToString();
         }
 
