@@ -20,6 +20,7 @@ namespace AlwaysOnTop
         private readonly Config _working;
         private readonly WindowManager _manager;
         private readonly Func<Config, string> _apply;
+        private readonly Func<string> _uninstall;
 
         private HotkeyCaptureBox _hotkeyBox;
         private CheckBox _showBorderCheck;
@@ -40,11 +41,13 @@ namespace AlwaysOnTop
         };
 
         public SettingsForm(Config workingCopy, WindowManager manager,
-            Func<Config, string> apply, uint activeModifiers, uint activeKey)
+            Func<Config, string> apply, Func<string> uninstall,
+            uint activeModifiers, uint activeKey)
         {
             _working = workingCopy;
             _manager = manager;
             _apply = apply;
+            _uninstall = uninstall;
 
             // 启动时若用了备用热键，设置窗口显示实际生效的组合。
             if (activeKey != 0)
@@ -61,7 +64,7 @@ namespace AlwaysOnTop
             MinimizeBox = false;
             ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(492, 440);
+            ClientSize = new Size(492, 544);
             Font = new Font("Microsoft YaHei UI", 9f);
             Icon = AppIcon.Load(new Size(32, 32));
 
@@ -78,7 +81,7 @@ namespace AlwaysOnTop
         private void BuildUi()
         {
             TabControl tabs = new TabControl();
-            tabs.SetBounds(12, 12, 468, 376);
+            tabs.SetBounds(12, 12, 468, 480);
 
             TabPage generalPage = new TabPage("常规");
             BuildGeneralTab(generalPage);
@@ -96,13 +99,13 @@ namespace AlwaysOnTop
 
             Button save = new Button();
             save.Text = "保存";
-            save.SetBounds(340, 398, 64, 28);
+            save.SetBounds(340, 502, 64, 28);
             save.Click += delegate { HandleSave(); };
             Controls.Add(save);
 
             Button cancel = new Button();
             cancel.Text = "取消";
-            cancel.SetBounds(410, 398, 64, 28);
+            cancel.SetBounds(410, 502, 64, 28);
             cancel.Click += delegate { Close(); };
             Controls.Add(cancel);
 
@@ -197,6 +200,55 @@ namespace AlwaysOnTop
             // 按复选框的实际高度撑开分组框，保证底边线始终在其下方留有间距，
             // 同时能适应不同 DPI / 字体。
             startupGroup.Height = _startupCheck.Bottom + 18;
+
+            GroupBox maintenanceGroup = new GroupBox();
+            maintenanceGroup.Text = "快捷方式与卸载";
+            maintenanceGroup.SetBounds(10, 318, 440, 120);
+            page.Controls.Add(maintenanceGroup);
+
+            // 用分组标题的字体高度自适应下移内容，避免标题与内容重叠。
+            int maintenanceTop = maintenanceGroup.Font.Height + 10;
+
+            Label maintenanceHint = new Label();
+            maintenanceHint.Text = "创建后可在 Windows 搜索和桌面找到本程序。";
+            maintenanceHint.AutoSize = true;
+            maintenanceHint.Location = new Point(12, maintenanceTop);
+            maintenanceGroup.Controls.Add(maintenanceHint);
+
+            FlowLayoutPanel shortcutRow = new FlowLayoutPanel();
+            shortcutRow.AutoSize = true;
+            shortcutRow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            shortcutRow.FlowDirection = FlowDirection.LeftToRight;
+            shortcutRow.WrapContents = false;
+            shortcutRow.Location = new Point(12, maintenanceTop + 24);
+            maintenanceGroup.Controls.Add(shortcutRow);
+
+            Button desktopShortcut = new Button();
+            desktopShortcut.Text = "桌面快捷方式";
+            desktopShortcut.AutoSize = true;
+            desktopShortcut.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            desktopShortcut.Margin = new Padding(0, 0, 8, 0);
+            desktopShortcut.Click += delegate { CreateShortcut(true); };
+            shortcutRow.Controls.Add(desktopShortcut);
+
+            Button startMenuShortcut = new Button();
+            startMenuShortcut.Text = "开始菜单快捷方式";
+            startMenuShortcut.AutoSize = true;
+            startMenuShortcut.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            startMenuShortcut.Margin = new Padding(0);
+            startMenuShortcut.Click += delegate { CreateShortcut(false); };
+            shortcutRow.Controls.Add(startMenuShortcut);
+
+            Button uninstallButton = new Button();
+            uninstallButton.Text = "彻底卸载应用程序…";
+            uninstallButton.AutoSize = true;
+            uninstallButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            uninstallButton.Location = new Point(12, maintenanceTop + 58);
+            uninstallButton.ForeColor = Color.Firebrick;
+            uninstallButton.Click += delegate { UninstallApplication(); };
+            maintenanceGroup.Controls.Add(uninstallButton);
+
+            maintenanceGroup.Height = maintenanceTop + 92;
 
             UpdateBorderPreview();
         }
@@ -449,6 +501,52 @@ namespace AlwaysOnTop
 
             ApplyStartupSetting();
             Close();
+        }
+
+        // ---------------- 快捷方式与卸载 ----------------
+
+        private void CreateShortcut(bool desktop)
+        {
+            string error;
+            bool ok = desktop
+                ? AppShortcuts.CreateDesktopShortcut(out error)
+                : AppShortcuts.CreateStartMenuShortcut(out error);
+
+            if (!ok)
+            {
+                MessageBox.Show(this, error, "创建快捷方式",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string path = desktop ? AppShortcuts.DesktopPath : AppShortcuts.StartMenuPath;
+            MessageBox.Show(this,
+                "已创建快捷方式：\r\n" + path +
+                "\r\n\r\n如果 Windows 搜索没有立即显示，请稍等几秒或重启资源管理器。",
+                "创建快捷方式", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void UninstallApplication()
+        {
+            DialogResult result = MessageBox.Show(this,
+                "确定要彻底卸载 AlwaysOnTop 吗？\r\n\r\n" +
+                "将删除：\r\n" +
+                "· 配置文件和日志（%APPDATA%\\AlwaysOnTop）\r\n" +
+                "· 桌面和开始菜单快捷方式\r\n" +
+                "· 开机自启设置\r\n" +
+                "· 程序本体（AlwaysOnTop.exe）；如果所在文件夹为空也一并删除\r\n\r\n" +
+                "此操作不可撤销。",
+                "彻底卸载", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+            if (result != DialogResult.Yes) return;
+
+            string error = _uninstall();
+            if (error != null)
+            {
+                MessageBox.Show(this, error, "卸载失败",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            // 成功时 TrayApp 会关闭本窗口并退出，由临时批处理删除 exe。
         }
 
         // ---------------- 开机自启 ----------------

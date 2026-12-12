@@ -86,7 +86,7 @@ namespace AlwaysOnTop
             }
 
             Config working = _config.Clone();
-            _settingsForm = new SettingsForm(working, _manager, ApplySettings,
+            _settingsForm = new SettingsForm(working, _manager, ApplySettings, UninstallApp,
                 _activeHotkeyModifiers, _activeHotkeyVk);
             _settingsForm.FormClosed += delegate { _settingsForm = null; };
             _settingsForm.Show();
@@ -330,6 +330,47 @@ namespace AlwaysOnTop
         {
             _manager.ForgetProgram(processName);
             ShowBalloon("已取消 " + processName + " 的自动置顶。", ToolTipIcon.Info);
+        }
+
+        // ---------------- 彻底卸载 ----------------
+
+        /// <summary>清理配置/快捷方式/自启项并退出，随后由临时批处理删除 exe。返回 null 表示成功。</summary>
+        private string UninstallApp()
+        {
+            string error = Uninstaller.RemoveLocalData();
+            if (error != null) return error;
+
+            _exiting = true;
+
+            try
+            {
+                if (_settingsForm != null && !_settingsForm.IsDisposed)
+                    _settingsForm.Close();
+            }
+            catch { }
+
+            try { _hotkey.Unregister(); } catch { }
+            _notifyIcon.Visible = false;
+
+            try { _manager.Dispose(); } catch { }
+            try { _hotkey.Dispose(); } catch { }
+            try { if (_menu != null) _menu.Dispose(); } catch { }
+            try { _notifyIcon.Dispose(); } catch { }
+
+            try
+            {
+                Uninstaller.ScheduleSelfDelete();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "无法安排自动删除程序本体，请手动删除：\r\n" +
+                    Application.ExecutablePath + "\r\n\r\n" + ex.Message,
+                    "Always On Top", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+
+            ExitThread();
+            return null;
         }
 
         private void ExitApp()

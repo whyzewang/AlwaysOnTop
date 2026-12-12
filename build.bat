@@ -15,9 +15,10 @@ if not exist bin mkdir bin
     /win32manifest:app.manifest ^
     /win32icon:app.ico ^
     /resource:app.ico,AlwaysOnTop.app.ico ^
-    /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
+    /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll ^
     src\NativeMethods.cs src\Config.cs src\Log.cs src\WindowManager.cs src\HotkeyWindow.cs ^
-    src\HotkeyCaptureBox.cs src\SettingsForm.cs src\TrayApp.cs src\AppIcon.cs src\Program.cs src\AssemblyInfo.cs
+    src\HotkeyCaptureBox.cs src\SettingsForm.cs src\TrayApp.cs src\AppIcon.cs ^
+    src\AppShortcuts.cs src\Uninstaller.cs src\Program.cs src\AssemblyInfo.cs
 
 if errorlevel 1 (
     echo.
